@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ระบบติดตามน้ำมันคงเหลือ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background-color: #EEF2F5;
+    min-height: 100vh;
+    font-family: 'Sarabun', sans-serif;
+  }
+  .kanit { font-family: 'Kanit', sans-serif; }
+  .wrap { max-width: 1152px; margin: 0 auto; padding: 24px 16px; }
+  @media (min-width: 640px) { .wrap { padding: 24px; } }
+
+  .header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .logo-box {
+    width: 42px; height: 42px; background: #1B2733; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  h1 { margin: 0; font-weight: 700; font-size: 22px; color: #1B2733; }
+  .subtitle { margin: 2px 0 0; font-size: 13px; color: #8397A6; }
+  .subtitle .err { color: #D64545; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 12px; border-radius: 8px; font-size: 13px;
+    border: 1px solid #D4DCE2; background: #fff; color: #63788A;
+    cursor: pointer; font-family: 'Sarabun', sans-serif;
+  }
+  .btn-primary { background: #3E5C76; color: #fff; border-color: #3E5C76; font-weight: 600; }
+  .btn-primary:hover { background: #33506a; }
+  .btn:hover { background: #f5f7f8; }
+  .btn-primary:hover { background: #33506a; }
+  .header-actions { display: flex; gap: 8px; }
+
+  .section-title { margin: 0 0 12px; font-weight: 600; font-size: 15px; color: #1B2733; }
+
+  .grid {
+    display: grid; grid-template-columns: 1fr; gap: 16px;
+  }
+  @media (min-width: 640px) { .grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1024px) { .grid { grid-template-columns: 1fr 1fr 1fr; } }
+
+  .card {
+    background: #fff; border-radius: 12px; padding: 16px;
+    display: flex; flex-direction: column; gap: 12px;
+    border: 1px solid #E1E7EC; box-shadow: 0 1px 2px rgba(27,39,51,0.04);
+  }
+  .card.low { border-color: #F0C6C6; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-weight: 600; font-size: 16px; color: #1B2733; margin: 0; }
+  .low-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: #FDECEC; color: #D64545; font-size: 11px;
+    padding: 2px 8px; border-radius: 999px;
+  }
+  .gauges { display: flex; justify-content: space-around; padding-top: 4px; }
+
+  .gauge { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .gauge-label { font-weight: 700; color: #1B2733; text-align: center; white-space: nowrap; }
+  .tank {
+    position: relative; border-radius: 6px; overflow: hidden; background: #F4F6F8;
+  }
+  .tank-fill { position: absolute; bottom: 0; left: 0; right: 0; transition: height .7s ease-out; }
+  .tank-fill-sheen { position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #FFFFFF55; }
+  .tank-tick { position: absolute; left: 0; right: 0; height: 1px; background: #FFFFFF80; }
+  .tank-warn { position: absolute; top: -6px; right: -6px; }
+  .gauge-amount { font-family: 'Kanit', sans-serif; font-weight: 600; text-align: center; }
+  .gauge-unit { font-weight: 400; color: #63788A; }
+  .gauge-sub { color: #8397A6; text-align: center; }
+
+  .loading-screen {
+    width: 100%; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* modal */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    background: rgba(20,28,36,0.45); padding: 16px;
+  }
+  .modal-box {
+    width: 100%; max-width: 640px; max-height: 88vh; background: #fff; border-radius: 16px;
+    display: flex; flex-direction: column; overflow: hidden; border: 1px solid #E1E7EC;
+  }
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid #E7ECEF;
+  }
+  .modal-header-title { display: flex; align-items: center; gap: 8px; }
+  .modal-header-title h2 { margin: 0; font-weight: 600; font-size: 18px; color: #1B2733; }
+  .icon-btn { padding: 6px; border-radius: 8px; border: none; background: transparent; cursor: pointer; }
+  .icon-btn:hover { background: #f0f0f0; }
+
+  .tabs { display: flex; gap: 4px; padding: 12px 20px 0; flex-wrap: wrap; border-bottom: 1px solid #E7ECEF; }
+  .tab {
+    padding: 6px 12px; border-radius: 6px 6px 0 0; margin-bottom: 8px; border: none; cursor: pointer;
+    font-size: 13px; background: transparent; color: #8397A6; font-family: 'Sarabun', sans-serif;
+  }
+  .tab.active { font-weight: 600; color: #1B2733; background: #EEF2F5; }
+
+  .modal-body { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+  .fuel-row { border-radius: 8px; padding: 12px; }
+  .fuel-row-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+  .fuel-row-title { font-family: 'Kanit', sans-serif; font-weight: 600; font-size: 14px; color: #1B2733; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field span { font-size: 12px; color: #63788A; }
+  .field input {
+    border-radius: 6px; padding: 8px 12px; border: 1px solid #D4DCE2; font-size: 14px;
+    background: #fff; outline: none; font-family: 'Sarabun', sans-serif;
+  }
+  .field input:focus { border-color: #3E5C76; }
+
+  .modal-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 16px 20px; border-top: 1px solid #E7ECEF; }
+  .modal-footer-right { display: flex; gap: 8px; }
+  .btn-danger-outline { color: #D64545; border-color: #F0C6C6; }
+  .btn-danger-outline:hover { background: #FDECEC; }
+  .btn-danger { background: #D64545; color: #fff; border-color: #D64545; font-weight: 600; }
+  .btn-danger:hover { background: #c13d3d; }
+
+  .confirm-overlay {
+    position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+    background: rgba(20,28,36,0.45); padding: 16px;
+  }
+  .confirm-box {
+    width: 100%; max-width: 380px; background: #fff; border-radius: 16px;
+    padding: 20px; border: 1px solid #E1E7EC;
+  }
+  .confirm-title { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-weight: 600; font-size: 16px; color: #1B2733; }
+  .confirm-text { margin: 0 0 20px; font-size: 13px; color: #63788A; line-height: 1.5; }
+  .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+<div id="modal-root"></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+  // ---- Firebase config -------------------------------------------------
+  const firebaseConfig = {
+    apiKey: "AIzaSyD2zD2c8QUuBGtb5fHnyXAsAmoi6fQdl5A",
+    authDomain: "fuel-dashboard-5487e.firebaseapp.com",
+    databaseURL: "https://fuel-dashboard-5487e-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "fuel-dashboard-5487e",
+    storageBucket: "fuel-dashboard-5487e.firebasestorage.app",
+    messagingSenderId: "655549541859",
+    appId: "1:655549541859:web:9e5a77667068596a2f44d6",
+    measurementId: "G-QWQ3W01VZ8"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+  const dashboardRef = ref(db, "fuelDashboard");
+
+  // ---- Static config -----------------------------------------------------
+  const FUELS = [
+    { id: "b91", name: "เบนซิน 91", short: "91", color: "#4C9A6A", tint: "#E8F3EC" },
+    { id: "b95", name: "เบนซิน 95", short: "95", color: "#E08A3C", tint: "#FBEEE1" },
+    { id: "dsl", name: "ดีเซล", short: "ดีเซล", color: "#2E7CD6", tint: "#E7F0FB" },
+  ];
+
+  const UNITS = [
+    { id: "bkc2", name: "บก.ควบคุม 2" },
+    { id: "chp1", name: "ชป.1" },
+    { id: "chp2", name: "ชป.2" },
+    { id: "chp3", name: "ชป.3" },
+    { id: "chp4", name: "ชป.4" },
+    { id: "chp5", name: "ชป.5" },
+  ];
+
+  const LOW_THRESHOLD = 0.25;
+
+  function defaultStock() {
+    const s = {};
+    UNITS.forEach((u) => {
+      s[u.id] = {};
+      FUELS.forEach((f) => {
+        s[u.id][f.id] = { amount: 2500, capacity: 5000 };
+      });
+    });
+    return s;
+  }
+
+  // ---- Icons (inline SVG, lucide-style) -----------------------------------
+  const ICONS = {
+    settings: (c = "#3E5C76", s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+    x: (c = "#63788A", s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
+    save: (c = "#fff", s = 15) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>`,
+    alert: (c = "#D64545", s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`,
+    fuel: (c = "#fff", s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2 2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg>`,
+    reset: (c = "#63788A", s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`,
+    loader: (c = "#3E5C76", s = 28) => `<svg class="spin" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`,
+  };
+
+  // ---- App state -----------------------------------------------------
+  let currentStock = defaultStock();
+  let lastSaved = null;
+  let loading = true;
+  let saveError = false;
+
+  let modalOpen = false;
+  let modalDraft = null;
+  let modalActiveUnit = UNITS[0].id;
+  let resetConfirmOpen = false;
+
+  // ---- Firebase sync ---------------------------------------------------
+  onValue(dashboardRef, (snapshot) => {
+    const val = snapshot.val();
+    if (val && val.stock) {
+      currentStock = val.stock;
+      lastSaved = val.lastSaved || null;
+    } else {
+      currentStock = defaultStock();
+      lastSaved = Date.now();
+      set(dashboardRef, { stock: currentStock, lastSaved });
+    }
+    loading = false;
+    saveError = false;
+    renderApp();
+  }, (err) => {
+    console.error("Firebase read failed:", err);
+    saveError = true;
+    loading = false;
+    renderApp();
+  });
+
+  function saveToFirebase(nextStock) {
+    const payload = { stock: nextStock, lastSaved: Date.now() };
+    return set(dashboardRef, payload)
+      .then(() => { saveError = false; })
+      .catch((e) => {
+        console.error("Firebase write failed:", e);
+        saveError = true;
+        renderApp();
+      });
+  }
+
+  window.handleReset = function () {
+    resetConfirmOpen = true;
+    renderModal();
+  };
+
+  window.cancelReset = function () {
+    resetConfirmOpen = false;
+    renderModal();
+  };
+
+  window.confirmReset = function () {
+    resetConfirmOpen = false;
+    modalOpen = false;
+    const filled = {};
+    UNITS.forEach((u) => {
+      filled[u.id] = {};
+      FUELS.forEach((f) => {
+        const source = modalDraft ? modalDraft[u.id][f.id] : currentStock[u.id][f.id];
+        const capRaw = source.capacity;
+        const capacity = capRaw === "" || capRaw == null ? 0 : Math.max(0, Number(capRaw));
+        filled[u.id][f.id] = { amount: capacity, capacity };
+      });
+    });
+    renderModal();
+    saveToFirebase(filled);
+  };
+
+  window.openSettings = function () {
+    modalDraft = JSON.parse(JSON.stringify(currentStock));
+    modalActiveUnit = UNITS[0].id;
+    modalOpen = true;
+    renderModal();
+  };
+
+  window.closeSettings = function () {
+    modalOpen = false;
+    resetConfirmOpen = false;
+    renderModal();
+  };
+
+  window.setActiveUnit = function (unitId) {
+    modalActiveUnit = unitId;
+    renderModal();
+  };
+
+  window.updateDraft = function (unitId, fuelId, field, value) {
+    if (value !== "" && !/^\d*$/.test(value)) {
+      renderModal(); // re-render to snap the input back to its previous valid value
+      return;
+    }
+    modalDraft[unitId][fuelId][field] = value;
+  };
+
+  window.saveSettings = function () {
+    const clean = {};
+    UNITS.forEach((u) => {
+      clean[u.id] = {};
+      FUELS.forEach((f) => {
+        const row = modalDraft[u.id][f.id];
+        clean[u.id][f.id] = {
+          amount: row.amount === "" ? 0 : Math.max(0, Number(row.amount)),
+          capacity: row.capacity === "" ? 0 : Math.max(0, Number(row.capacity)),
+        };
+      });
+    });
+    modalOpen = false;
+    renderModal();
+    saveToFirebase(clean);
+  };
+
+  // ---- Rendering --------------------------------------------------------
+  function tankGaugeHtml(fuel, amount, capacity, large) {
+    const pct = capacity > 0 ? Math.max(0, Math.min(1, amount / capacity)) : 0;
+    const low = pct < LOW_THRESHOLD;
+    const height = large ? 128 : 92;
+    const width = large ? 56 : 40;
+    const amountFmt = Number(amount).toLocaleString("th-TH");
+    const ticks = [0.25, 0.5, 0.75].map(t => `<div class="tank-tick" style="bottom:${t * 100}%"></div>`).join("");
+    return `
+      <div class="gauge">
+        <div class="gauge-label kanit" style="font-size:${large ? 13 : 11}px">${fuel.name}</div>
+        <div class="tank" style="width:${width}px;height:${height}px;border:1.5px solid ${low ? "#D64545" : "#D4DCE2"}">
+          <div class="tank-fill" style="height:${pct * 100}%;background:linear-gradient(180deg, ${fuel.color}CC 0%, ${fuel.color} 100%)">
+            <div class="tank-fill-sheen"></div>
+          </div>
+          ${ticks}
+          ${low ? `<div class="tank-warn">${ICONS.alert("#D64545", 14)}</div>` : ""}
+        </div>
+        <div>
+          <div class="gauge-amount" style="font-size:${large ? 15 : 12}px;color:${low ? "#D64545" : "#1B2733"}">
+            ${amountFmt}<span class="gauge-unit" style="font-size:${large ? 11 : 9}px"> ล.</span>
+          </div>
+          <div class="gauge-sub" style="font-size:${large ? 12 : 10}px">${Math.round(pct * 100)}%</div>
+        </div>
+      </div>`;
+  }
+
+  function unitCardHtml(unit) {
+    const rows = FUELS.map(f => currentStock[unit.id][f.id]);
+    const anyLow = rows.some(r => r.capacity > 0 && r.amount / r.capacity < LOW_THRESHOLD);
+    return `
+      <div class="card ${anyLow ? "low" : ""}">
+        <div class="card-head">
+          <h3 class="card-title kanit">${unit.name}</h3>
+          ${anyLow ? `<span class="low-badge">${ICONS.alert("#D64545", 11)} ใกล้หมด</span>` : ""}
+        </div>
+        <div class="gauges">
+          ${FUELS.map(f => tankGaugeHtml(f, currentStock[unit.id][f.id].amount, currentStock[unit.id][f.id].capacity, true)).join("")}
+        </div>
+      </div>`;
+  }
+
+  function formatSavedDate(ts) {
+    const d = new Date(ts);
+    const day = String(d.getDate()).padStart(2, "0");
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const year = d.getFullYear();
+    return `${day}-${month}-${year}`;
+  }
+
+  function renderApp() {
+    const app = document.getElementById("app");
+    if (loading) {
+      app.innerHTML = `<div class="loading-screen">${ICONS.loader("#3E5C76", 28)}</div>`;
+      return;
+    }
+    const savedText = lastSaved
+      ? `บันทึกล่าสุด ${formatSavedDate(lastSaved)} ${new Date(lastSaved).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })} น.`
+      : "ข้อมูลคงเหลือของทุกหน่วย";
+
+    app.innerHTML = `
+      <div class="wrap">
+        <div class="header">
+          <div class="header-left">
+            <div class="logo-box">${ICONS.fuel("#fff", 20)}</div>
+            <div>
+              <h1 class="kanit">ระบบติดตามน้ำมันคงเหลือ</h1>
+              <p class="subtitle">${savedText}${saveError ? ` <span class="err">· บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง</span>` : ""}</p>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" onclick="openSettings()">${ICONS.settings("#fff", 14)} ตั้งค่า</button>
+          </div>
+        </div>
+        <div class="grid">
+          ${UNITS.map(u => unitCardHtml(u)).join("")}
+        </div>
+      </div>`;
+  }
+
+  function renderModal() {
+    const root = document.getElementById("modal-root");
+    if (!modalOpen || !modalDraft) {
+      root.innerHTML = "";
+      return;
+    }
+    const tabsHtml = UNITS.map(u => `
+      <button class="tab ${modalActiveUnit === u.id ? "active" : ""}" onclick="setActiveUnit('${u.id}')">${u.name}</button>
+    `).join("");
+
+    const rowsHtml = FUELS.map(f => {
+      const row = modalDraft[modalActiveUnit][f.id];
+      return `
+        <div class="fuel-row" style="background:${f.tint}">
+          <div class="fuel-row-head">
+            <span class="dot" style="background:${f.color}"></span>
+            <span class="fuel-row-title">${f.name}</span>
+          </div>
+          <div class="fields">
+            <label class="field">
+              <span>จำนวนคงเหลือ (ลิตร)</span>
+              <input type="text" inputmode="numeric" value="${row.amount}"
+                oninput="updateDraft('${modalActiveUnit}','${f.id}','amount', this.value)" />
+            </label>
+            <label class="field">
+              <span>ความจุถัง (ลิตร)</span>
+              <input type="text" inputmode="numeric" value="${row.capacity}"
+                oninput="updateDraft('${modalActiveUnit}','${f.id}','capacity', this.value)" />
+            </label>
+          </div>
+        </div>`;
+    }).join("");
+
+    root.innerHTML = `
+      <div class="modal-overlay">
+        <div class="modal-box">
+          <div class="modal-header">
+            <div class="modal-header-title">
+              ${ICONS.settings("#3E5C76", 18)}
+              <h2 class="kanit">ตั้งค่าจำนวนน้ำมัน</h2>
+            </div>
+            <button class="icon-btn" onclick="closeSettings()">${ICONS.x()}</button>
+          </div>
+          <div class="tabs">${tabsHtml}</div>
+          <div class="modal-body">${rowsHtml}</div>
+          <div class="modal-footer">
+            <button class="btn btn-danger-outline" onclick="handleReset()">${ICONS.reset("#D64545")} รีเซ็ตน้ำมันเต็มถัง</button>
+            <div class="modal-footer-right">
+              <button class="btn" onclick="closeSettings()">ยกเลิก</button>
+              <button class="btn btn-primary" onclick="saveSettings()">${ICONS.save()} บันทึกการเปลี่ยนแปลง</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      ${resetConfirmOpen ? `
+      <div class="confirm-overlay">
+        <div class="confirm-box">
+          <h3 class="confirm-title kanit">${ICONS.alert("#D64545", 18)} ยืนยันการรีเซ็ตน้ำมันเต็มถัง</h3>
+          <p class="confirm-text">ระบบจะปรับจำนวนน้ำมันคงเหลือของทุกหน่วยให้เต็มถังเท่ากับความจุปัจจุบัน การเปลี่ยนแปลงที่ยังไม่ได้บันทึกจะหายไป และไม่สามารถย้อนกลับได้</p>
+          <div class="confirm-actions">
+            <button class="btn" onclick="cancelReset()">ยกเลิก</button>
+            <button class="btn btn-danger" onclick="confirmReset()">${ICONS.reset("#fff")} ยืนยันรีเซ็ต</button>
+          </div>
+        </div>
+      </div>` : ""}`;
+  }
+
+  renderApp();
+</script>
+</body>
+</html>
